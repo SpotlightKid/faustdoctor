@@ -13,8 +13,14 @@ from typing import Dict, List, Tuple, TypedDict
 
 from .utility import safe_element_text, safe_element_attribute, is_decint_string, mangle, parse_cfloat
 
+if sys.version_info >= (3, 11):
+    from enum import IntEnum, StrEnum
+else:
+    from enum import IntEnum
+    from backports.strenum import StrEnum
 
-class WidgetType(enum.StrEnum):
+
+class WidgetType(StrEnum):
     Button = "button"
     CheckBox = "checkbox"
     VSlider = "vslider"
@@ -23,7 +29,7 @@ class WidgetType(enum.StrEnum):
     VBarGraph = "vbargraph"
     HBarGraph = "hbargraph"
 
-class WidgetStyle(enum.StrEnum):
+class WidgetStyle(StrEnum):
     Knob = "knob"
     Led = "led"
     Menu = "menu"
@@ -31,11 +37,11 @@ class WidgetStyle(enum.StrEnum):
     Radio = "radio"
     Slider = "slider"
 
-class WidgetActive(enum.IntEnum):
+class WidgetActive(IntEnum):
     Active = 0
     Passive = 1
 
-class WidgetScale(enum.StrEnum):
+class WidgetScale(StrEnum):
     Linear = "linear"
     Log = "log"
     Exp = "exp"
