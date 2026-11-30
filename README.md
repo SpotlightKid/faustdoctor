@@ -52,7 +52,7 @@ faustdr -X-vec -DIdentifier=MyEffect -a generic.hpp effect.dsp > effect.hpp
 
 ## Installation
 
-Assuming you have Python installed (>= 3.9) and [pipx] installed, run this
+Assuming you have Python installed (>= 3.8.6) and [pipx] installed, run this
 command:
 
 ```con
@@ -82,3 +82,4 @@ See the [CHANGELOG.md](./CHANGELOG.md) file.
 [jinja2]: https://jinja.palletsprojects.com/
 [faustpp]: https://github.com/jpcima/faustpp
 [pipx]: https://pipx.pypa.io/
+
