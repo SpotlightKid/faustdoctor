@@ -1,6 +1,19 @@
 # CHANGELOG
 
 
+## 0.2.1 (2026-12-01)
+
+Changes:
+
+* Relaxed Python version requirement to >= 3.8.6.
+
+Fixes:
+
+* Added `backports.strenum` to dependencies for Python < 3.11 for Python 3.8 - 10
+  compatibility.
+* Fixed `{.importc.}` syntax in Nim generic architecture file.
+
+
 ## 0.2.0 (2024-11-25)
 
 Changes:
@@ -23,3 +36,4 @@ Fixes:
 ## 0.1.0 (2024-11-22)
 
 Initial release (forked from [faustpp] 1.0.0)
+

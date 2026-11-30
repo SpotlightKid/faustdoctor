@@ -5,7 +5,7 @@
 
 = User manual
 Jean Pierre Cimalando, Christopher Arndt
-v0.2.0
+v0.2.1
 :toc:
 
 [.Lead]
@@ -324,3 +324,4 @@ match with `FAUSTDR_BEGIN_NAMESPACE`.
 ----
 #define FAUSTDR_END_NAMESPACE }
 ----
+
