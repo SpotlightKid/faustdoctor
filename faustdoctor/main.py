@@ -8,15 +8,25 @@
 import importlib.resources
 import os
 import sys
-
 from argparse import ArgumentParser, Namespace
-from typing import Optional, TextIO, List, Dict
+from contextlib import ExitStack, contextmanager
 from tempfile import NamedTemporaryFile
-from contextlib import ExitStack
+from typing import Dict, Generator, List, Optional, TextIO
 
 from . import __version__
-from .call_faust import FaustResult, FaustVersion, call_faust, ensure_faust_version, get_faust_version
-from .fixes import add_namespace, apply_workarounds, lift_structs, remove_preamble_and_epilog
+from .call_faust import (
+    FaustResult,
+    FaustVersion,
+    call_faust,
+    ensure_faust_version,
+    get_faust_version,
+)
+from .fixes import (
+    add_namespace,
+    apply_workarounds,
+    lift_structs,
+    remove_preamble_and_epilog,
+)
 from .metadata import Metadata, extract_metadata
 from .render import render_metadata
 
@@ -34,7 +44,22 @@ class CmdError(Exception):
     pass
 
 
-def main(args=sys.argv):
+@contextmanager
+def open_output(path: Optional[str]) -> Generator[TextIO, None, None]:
+    if path is None:
+        yield sys.stdout
+        return
+
+    with open(path, "w") as f:
+        try:
+            yield f
+        except BaseException:
+            f.close()
+            os.unlink(path)
+            raise
+
+
+def main(args: List[str] = sys.argv):
     with ExitStack() as cleanup_stack:
         cmd: CmdArgs = do_cmdline(args)
 
@@ -95,11 +120,10 @@ def main(args=sys.argv):
 
         success = False
 
-        out: TextIO
-        if cmd.outfile is None:
-            out = sys.stdout
-        else:
-            out = open(cmd.outfile, "w")
+        with open_output(cmd.outfile) as out:
+            tmplfile = find_template_file(cmd.tmplfile)
+            render_metadata(out, md, tmplfile, cmd.defines)
+            out.flush()
 
         def out_cleanup():
             if not success and cmd.outfile is not None:

@@ -8,27 +8,28 @@
 import xml.etree.ElementTree as ET
 from typing import Optional
 
+
 def parse_cfloat(text: str):
     return float(text.rstrip("fF"))
+
 
 def safe_element_text(elt: Optional[ET.Element], default_value: str = "") -> str:
     if elt is None:
         return default_value
     text: Optional[str] = elt.text
-    if text is None:
-        return default_value
-    return text
+    return text or default_value
+
 
 def safe_element_attribute(elt: Optional[ET.Element], name: str, default_value: str = "") -> str:
     if elt is None:
         return default_value
     text: Optional[str] = elt.attrib.get(name)
-    if text is None:
-        return default_value
-    return text
+    return text or default_value
+
 
 def is_decint_string(str: str) -> bool:
     return str.lstrip("-").isdecimal()
+
 
 def parse_cstrlit(lit: str) -> str:
     src: bytes = lit.encode('utf-8')
@@ -43,9 +44,11 @@ def parse_cstrlit(lit: str) -> str:
         if c != ord('\\'):
             dst.append(c)
         else:
-            if ++i == n - 1:
+            i += 1
+            if i == n - 1:
                 raise ValueError('Invalid C string literal')
-            c = src[i];
+
+            c = src[i]
             if c == ord('0'): dst.append(ord('\0'))
             elif c == ord('a'): dst.append(ord('\a'))
             elif c == ord('b'): dst.append(ord('\b'))
@@ -57,6 +60,7 @@ def parse_cstrlit(lit: str) -> str:
             else: dst.append(c)
 
     return dst.decode('utf-8')
+
 
 def cstrlit(text: str) -> str:
     lit = bytearray()
@@ -80,6 +84,7 @@ def cstrlit(text: str) -> str:
 
     lit.append(ord('"'))
     return lit.decode('utf-8')
+
 
 def mangle(name: str) -> str:
     src: bytes
@@ -105,6 +110,6 @@ def mangle(name: str) -> str:
         num: bool = c >= ord('0') and c <= ord('9')
         if not al and not num:
             c = ord('_')
-        id.append(c);
+        id.append(c)
 
     return id.decode('utf-8')

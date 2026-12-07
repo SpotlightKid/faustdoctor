@@ -6,12 +6,12 @@
 # SPDX-License-Identifier: BSL-1.0
 
 import os
-from typing import Any, Optional, TextIO, List, Dict, Tuple
+from typing import Any, Dict, List, TextIO
 
 from jinja2 import Environment, FileSystemLoader
 
 from . import version_info
-from .metadata import Metadata, WidgetActive, Widget, WidgetType, WidgetScale
+from .metadata import Metadata, Widget, WidgetActive
 from .utility import cstrlit, mangle
 
 
@@ -108,6 +108,7 @@ def make_global_environment(md: Metadata, defines: Dict[str, str]) -> Dict[str, 
         context[key] = parse_value_string(val)
 
     return context;
+
 
 def parse_value_string(value: str) -> Any:
     try:
