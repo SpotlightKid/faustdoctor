@@ -9,7 +9,7 @@ import importlib.resources
 import os
 import sys
 from argparse import ArgumentParser, Namespace
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from tempfile import NamedTemporaryFile
 from typing import Dict, Generator, List, Optional, TextIO
 
@@ -60,82 +60,67 @@ def open_output(path: Optional[str]) -> Generator[TextIO, None, None]:
 
 
 def main(args: List[str] = sys.argv):
-    with ExitStack() as cleanup_stack:
-        cmd: CmdArgs = do_cmdline(args)
+    cmd: CmdArgs = do_cmdline(args)
 
-        faust_version: FaustVersion = get_faust_version()
-        ensure_faust_version(FaustVersion(0, 9, 85), faust_version)
+    faust_version: FaustVersion = get_faust_version()
+    ensure_faust_version(FaustVersion(0, 9, 85), faust_version)
 
-        with NamedTemporaryFile("w", suffix=".cpp" if cmd.lang == "cpp" else ".c") as mdfile:
-            if cmd.lang == "cpp":
-                mdfile.write("<<<<BeginFaustClass>>>>\n")
+    with NamedTemporaryFile("w", suffix=".cpp" if cmd.lang == "cpp" else ".c") as mdfile:
+        if cmd.lang == "cpp":
+            mdfile.write("<<<<BeginFaustClass>>>>\n")
 
-            mdfile.write("// END PREAMBLE\n")
-            mdfile.write("// START INTRINSICS\n")
-            mdfile.write("<<includeIntrinsic>>\n")
-            mdfile.write("// END INTRINSICS\n")
-            mdfile.write("// START CLASS CODE\n")
-            mdfile.write("<<includeclass>>\n")
-            mdfile.write("// END CLASS CODE\n")
-            mdfile.write("// START EPILOG\n")
+        mdfile.write("// END PREAMBLE\n")
+        mdfile.write("// START INTRINSICS\n")
+        mdfile.write("<<includeIntrinsic>>\n")
+        mdfile.write("// END INTRINSICS\n")
+        mdfile.write("// START CLASS CODE\n")
+        mdfile.write("<<includeclass>>\n")
+        mdfile.write("// END CLASS CODE\n")
+        mdfile.write("// START EPILOG\n")
 
-            if cmd.lang == "cpp":
-                mdfile.write("<<<<EndFaustClass>>>>\n")
+        if cmd.lang == "cpp":
+            mdfile.write("<<<<EndFaustClass>>>>\n")
 
-            mdfile.flush()
+        mdfile.flush()
 
-            mdargs: List[str] = ["-a", mdfile.name, "-cn", cmd.classname]
+        mdargs: List[str] = ["-a", mdfile.name, "-cn", cmd.classname]
 
-            if cmd.faustargs:
-                for arg in cmd.faustargs:
-                    try:
-                        arg, val = arg.split(" ", 1)
-                    except ValueError:
-                        val = None
+        if cmd.faustargs:
+            for arg in cmd.faustargs:
+                try:
+                    arg, val = arg.split(" ", 1)
+                except ValueError:
+                    val = None
 
-                    if arg in ("-a", "-A", "-cn", "-h", "-o", "-O", "-json",
-                               "-lang", "-mdoc", "-ps", "-svg", "-v", "-xml"):
-                        continue
+                if arg in ("-a", "-A", "-cn", "-h", "-o", "-O", "-json",
+                            "-lang", "-mdoc", "-ps", "-svg", "-v", "-xml"):
+                    continue
 
-                    mdargs.append(arg)
+                mdargs.append(arg)
 
-                    if val is not None:
-                        mdargs.append(val)
+                if val is not None:
+                    mdargs.append(val)
 
-            mdresult: FaustResult = call_faust(cmd.dspfile, mdargs, lang=cmd.lang)
+        mdresult: FaustResult = call_faust(cmd.dspfile, mdargs, lang=cmd.lang)
 
-            md: Metadata = extract_metadata(mdresult.docmd)
-            md.faustversion = str(faust_version)
+        md: Metadata = extract_metadata(mdresult.docmd)
+        md.faustversion = str(faust_version)
 
-            if cmd.lang == "cpp":
-                source = apply_workarounds(mdresult.source, mdresult.docmd)
-                md.classcode = add_namespace(source)
-            elif cmd.lang == "c":
-                source, md.structs = lift_structs(mdresult.source)
-                md.classcode = remove_preamble_and_epilog(source)
+        if cmd.lang == "cpp":
+            source = apply_workarounds(mdresult.source, mdresult.docmd)
+            md.classcode = add_namespace(source)
+        elif cmd.lang == "c":
+            source, md.structs = lift_structs(mdresult.source)
+            md.classcode = remove_preamble_and_epilog(source)
 
-            md.source = mdresult.source
+        md.source = mdresult.source
 
-        md.filename = os.path.basename(cmd.dspfile)
+    md.filename = os.path.basename(cmd.dspfile)
 
-        success = False
-
-        with open_output(cmd.outfile) as out:
-            tmplfile = find_template_file(cmd.tmplfile)
-            render_metadata(out, md, tmplfile, cmd.defines)
-            out.flush()
-
-        def out_cleanup():
-            if not success and cmd.outfile is not None:
-                os.unlink(cmd.outfile)
-        cleanup_stack.callback(out_cleanup)
-
-        tmplfile : str = find_template_file(cmd.tmplfile)
+    with open_output(cmd.outfile) as out:
+        tmplfile = find_template_file(cmd.tmplfile)
         render_metadata(out, md, tmplfile, cmd.defines)
-
         out.flush()
-
-        success = True
 
 
 def do_cmdline(args: List[str]) -> CmdArgs:
