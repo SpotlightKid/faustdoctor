@@ -5,19 +5,25 @@
 #
 # SPDX-License-Identifier: BSL-1.0
 
-import enum
 import re
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from typing import Dict, List, Tuple, TypedDict
+from typing import Dict, List, Optional, Tuple
 
-from .utility import safe_element_text, safe_element_attribute, is_decint_string, mangle, parse_cfloat
+from .utility import (
+    is_decint_string,
+    mangle,
+    parse_cfloat,
+    safe_element_attribute,
+    safe_element_text,
+)
 
 if sys.version_info >= (3, 11):
     from enum import IntEnum, StrEnum
 else:
     from enum import IntEnum
+
     from backports.strenum import StrEnum
 
 
@@ -30,6 +36,7 @@ class WidgetType(StrEnum):
     VBarGraph = "vbargraph"
     HBarGraph = "hbargraph"
 
+
 class WidgetStyle(StrEnum):
     Knob = "knob"
     Led = "led"
@@ -38,14 +45,17 @@ class WidgetStyle(StrEnum):
     Radio = "radio"
     Slider = "slider"
 
+
 class WidgetActive(IntEnum):
     Active = 0
     Passive = 1
+
 
 class WidgetScale(StrEnum):
     Linear = "linear"
     Log = "log"
     Exp = "exp"
+
 
 @dataclass(init=False)
 class Widget:
@@ -72,6 +82,7 @@ class Widget:
     style: WidgetStyle
     tooltip: str
     unit: str
+
 
 @dataclass(init=False)
 class Metadata:
@@ -102,7 +113,9 @@ class Metadata:
 
 
 def extract_metadata(doc: ET.ElementTree) -> Metadata:
-    root: ET.Element = doc.getroot()
+    root: Optional[ET.Element] = doc.getroot()
+    if root is None:
+        raise ValueError("Invalid XML document: missing root element")
 
     md = Metadata()
     md.name = safe_element_text(root.find('name'))
@@ -136,6 +149,7 @@ def extract_metadata(doc: ET.ElementTree) -> Metadata:
         md.passive.append(extract_widget(elt, False, md))
 
     return md
+
 
 def extract_widget(node: ET.Element, is_active: bool, md: Metadata) -> Widget:
     w = Widget()
@@ -250,8 +264,8 @@ def parse_widget_style(value: str) -> Tuple[str, List[Tuple[str, float]]]:
 
     style = value[:brace_pos].strip()
     entries = [entry.strip().split(":") for entry in value[brace_pos+1:-1].split(";") if entry.strip()]
-    entries = [(label.strip().strip("'"), parse_cfloat(value.strip())) for label, value in entries]
-    return style, entries
+    label_entries = [(label.strip().strip("'"), parse_cfloat(value.strip())) for label, value in entries]
+    return style, label_entries
 
 
 def widget_type_from_name(name: str) -> WidgetType:

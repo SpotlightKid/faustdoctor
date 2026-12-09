@@ -1,10 +1,8 @@
 import re
 import xml.etree.ElementTree as ET
-
 from typing import Dict, List, Tuple
 
 from .utility import parse_cstrlit, safe_element_text
-
 
 REG_STRLIT = r'"(?:\\.|[^"\\])*"'
 REG_IDENT = r"[a-zA-Z_][0-9a-zA-Z_]*"
@@ -103,7 +101,10 @@ def apply_workarounds(cppsource: str, docmd: ET.ElementTree) -> str:
             if mat is not None:
                 key = parse_cstrlit(mat.group(1))
                 value = parse_cstrlit(mat.group(2))
-                sub = ET.SubElement(docmd.getroot(), 'meta', {'key': key})
+                root = docmd.getroot()
+                if root is None:
+                    raise ValueError("Invalid XML document: missing root element")
+                sub = ET.SubElement(root, 'meta', {'key': key})
                 sub.text = value
                 continue
 
@@ -123,17 +124,17 @@ def apply_workarounds(cppsource: str, docmd: ET.ElementTree) -> str:
     for line in lines:
         mat = REG_PRIVATE.match(line)
         if mat is not None:
-            source.append('%sFAUSTDR_PRIVATE%s\n' % (mat.group(1), mat.group(2)))
+            source.append(f'{mat.group(1)}FAUSTDR_PRIVATE{mat.group(2)}\n')
             continue
 
         mat = REG_PROTECTED.match(line)
         if mat is not None:
-            source.append('%sFAUSTDR_PROTECTED%s\n' % (mat.group(1), mat.group(2)))
+            source.append(f'{mat.group(1)}FAUSTDR_PROTECTED{mat.group(2)}\n')
             continue
 
         mat = REG_VIRTUAL.match(line)
         if mat is not None:
-            source.append('%sFAUSTDR_VIRTUAL%s\n' % (mat.group(1), mat.group(2)))
+            source.append(f'{mat.group(1)}FAUSTDR_VIRTUAL{mat.group(2)}\n')
             continue
 
         source.append(line + "\n")

@@ -8,15 +8,25 @@
 import importlib.resources
 import os
 import sys
-
 from argparse import ArgumentParser, Namespace
-from typing import Optional, TextIO, List, Dict
+from contextlib import contextmanager
 from tempfile import NamedTemporaryFile
-from contextlib import ExitStack
+from typing import Dict, Generator, List, Optional, TextIO
 
 from . import __version__
-from .call_faust import FaustResult, FaustVersion, call_faust, ensure_faust_version, get_faust_version
-from .fixes import add_namespace, apply_workarounds, lift_structs, remove_preamble_and_epilog
+from .call_faust import (
+    FaustResult,
+    FaustVersion,
+    call_faust,
+    ensure_faust_version,
+    get_faust_version,
+)
+from .fixes import (
+    add_namespace,
+    apply_workarounds,
+    lift_structs,
+    remove_preamble_and_epilog,
+)
 from .metadata import Metadata, extract_metadata
 from .render import render_metadata
 
@@ -34,84 +44,83 @@ class CmdError(Exception):
     pass
 
 
-def main(args=sys.argv):
-    with ExitStack() as cleanup_stack:
-        cmd: CmdArgs = do_cmdline(args)
+@contextmanager
+def open_output(path: Optional[str]) -> Generator[TextIO, None, None]:
+    if path is None:
+        yield sys.stdout
+        return
 
-        faust_version: FaustVersion = get_faust_version()
-        ensure_faust_version(FaustVersion(0, 9, 85), faust_version)
+    with open(path, "w") as f:
+        try:
+            yield f
+        except BaseException:
+            f.close()
+            os.unlink(path)
+            raise
 
-        with NamedTemporaryFile("w", suffix=".cpp" if cmd.lang == "cpp" else ".c") as mdfile:
-            if cmd.lang == "cpp":
-                mdfile.write("<<<<BeginFaustClass>>>>\n")
 
-            mdfile.write("// END PREAMBLE\n")
-            mdfile.write("// START INTRINSICS\n")
-            mdfile.write("<<includeIntrinsic>>\n")
-            mdfile.write("// END INTRINSICS\n")
-            mdfile.write("// START CLASS CODE\n")
-            mdfile.write("<<includeclass>>\n")
-            mdfile.write("// END CLASS CODE\n")
-            mdfile.write("// START EPILOG\n")
+def main(args: List[str] = sys.argv):
+    cmd: CmdArgs = do_cmdline(args)
 
-            if cmd.lang == "cpp":
-                mdfile.write("<<<<EndFaustClass>>>>\n")
+    faust_version: FaustVersion = get_faust_version()
+    ensure_faust_version(FaustVersion(0, 9, 85), faust_version)
 
-            mdfile.flush()
+    with NamedTemporaryFile("w", suffix=".cpp" if cmd.lang == "cpp" else ".c") as mdfile:
+        if cmd.lang == "cpp":
+            mdfile.write("<<<<BeginFaustClass>>>>\n")
 
-            mdargs: List[str] = ["-a", mdfile.name, "-cn", cmd.classname]
+        mdfile.write("// END PREAMBLE\n")
+        mdfile.write("// START INTRINSICS\n")
+        mdfile.write("<<includeIntrinsic>>\n")
+        mdfile.write("// END INTRINSICS\n")
+        mdfile.write("// START CLASS CODE\n")
+        mdfile.write("<<includeclass>>\n")
+        mdfile.write("// END CLASS CODE\n")
+        mdfile.write("// START EPILOG\n")
 
-            if cmd.faustargs:
-                for arg in cmd.faustargs:
-                    try:
-                        arg, val = arg.split(" ", 1)
-                    except ValueError:
-                        val = None
+        if cmd.lang == "cpp":
+            mdfile.write("<<<<EndFaustClass>>>>\n")
 
-                    if arg in ("-a", "-A", "-cn", "-h", "-o", "-O", "-json",
-                               "-lang", "-mdoc", "-ps", "-svg", "-v", "-xml"):
-                        continue
+        mdfile.flush()
 
-                    mdargs.append(arg)
+        mdargs: List[str] = ["-a", mdfile.name, "-cn", cmd.classname]
 
-                    if val is not None:
-                        mdargs.append(val)
+        if cmd.faustargs:
+            for arg in cmd.faustargs:
+                try:
+                    arg, val = arg.split(" ", 1)
+                except ValueError:
+                    val = None
 
-            mdresult: FaustResult = call_faust(cmd.dspfile, mdargs, lang=cmd.lang)
+                if arg in ("-a", "-A", "-cn", "-h", "-o", "-O", "-json",
+                            "-lang", "-mdoc", "-ps", "-svg", "-v", "-xml"):
+                    continue
 
-            md: Metadata = extract_metadata(mdresult.docmd)
-            md.faustversion = str(faust_version)
+                mdargs.append(arg)
 
-            if cmd.lang == "cpp":
-                source = apply_workarounds(mdresult.source, mdresult.docmd)
-                md.classcode = add_namespace(source)
-            elif cmd.lang == "c":
-                source, md.structs = lift_structs(mdresult.source)
-                md.classcode = remove_preamble_and_epilog(source)
+                if val is not None:
+                    mdargs.append(val)
 
-            md.source = mdresult.source
+        mdresult: FaustResult = call_faust(cmd.dspfile, mdargs, lang=cmd.lang)
 
-        md.filename = os.path.basename(cmd.dspfile)
+        md: Metadata = extract_metadata(mdresult.docmd)
+        md.faustversion = str(faust_version)
 
-        success = False
+        if cmd.lang == "cpp":
+            source = apply_workarounds(mdresult.source, mdresult.docmd)
+            md.classcode = add_namespace(source)
+        elif cmd.lang == "c":
+            source, md.structs = lift_structs(mdresult.source)
+            md.classcode = remove_preamble_and_epilog(source)
 
-        out: TextIO
-        if cmd.outfile is None:
-            out = sys.stdout
-        else:
-            out = open(cmd.outfile, "w")
+        md.source = mdresult.source
 
-        def out_cleanup():
-            if not success and cmd.outfile is not None:
-                os.unlink(cmd.outfile)
-        cleanup_stack.callback(out_cleanup)
+    md.filename = os.path.basename(cmd.dspfile)
 
-        tmplfile : str = find_template_file(cmd.tmplfile)
+    with open_output(cmd.outfile) as out:
+        tmplfile = find_template_file(cmd.tmplfile)
         render_metadata(out, md, tmplfile, cmd.defines)
-
         out.flush()
-
-        success = True
 
 
 def do_cmdline(args: List[str]) -> CmdArgs:
